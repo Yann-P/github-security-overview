@@ -2,7 +2,13 @@ import argparse
 
 import pytest
 
-from security_overview.cli import in_date_range, name_list, parse_date
+from security_overview.cli import (
+    in_date_range,
+    name_list,
+    org_tokens,
+    parse_date,
+    token_variable,
+)
 from security_overview.fetch import STATES
 
 parse_states = name_list(STATES, "state")
@@ -49,3 +55,18 @@ def test_date_range_drops_missing_timestamps():
     # e.g. a never-published advisory when --published-from is given
     assert not in_date_range(None, "2024-01-01", None)
     assert not in_date_range("", None, None)
+
+
+def test_token_variable_is_upper_case_with_underscores():
+    assert token_variable("acme") == "GITHUB_TOKEN_ACME"
+    assert token_variable("my-org") == "GITHUB_TOKEN_MY_ORG"
+
+
+def test_org_tokens_maps_each_org_to_its_variable():
+    environ = {"GITHUB_TOKEN_ACME": "a", "GITHUB_TOKEN_MY_ORG": "b"}
+    assert org_tokens(["acme", "my-org"], environ) == {"acme": "a", "my-org": "b"}
+
+
+def test_org_tokens_names_every_missing_variable():
+    with pytest.raises(SystemExit, match="GITHUB_TOKEN_BETA, GITHUB_TOKEN_GAMMA"):
+        org_tokens(["acme", "beta", "gamma"], {"GITHUB_TOKEN_ACME": "a"})

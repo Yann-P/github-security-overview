@@ -4,10 +4,22 @@ Print all GitHub security advisories across one or more GitHub organizations, on
 
 ```bash
 pip install .
-GITHUB_TOKEN=ghp_... security-overview org1 [org2 ...]
+GITHUB_TOKEN_ORG1=github_pat_... GITHUB_TOKEN_ORG2=github_pat_... security-overview org1 org2
 ```
 
-The token needs `security_events` read access.
+Each org needs its own token, in `GITHUB_TOKEN_<ORG>`: the org name in capitals with `-`
+replaced by `_`, so `my-org` reads `GITHUB_TOKEN_MY_ORG`. A missing variable stops the run
+before anything is fetched, and the error names every one that is unset.
+
+Create each token as a fine-grained personal access token:
+
+- Resource owner: the org it reads.
+- Repository access: all repositories.
+- Repository permissions: "Repository security advisories" (write; the endpoint requires
+  it) and "Pull requests" (read; for the PRs column on private forks).
+
+The person creating the token must be an owner or security manager of that org, and the
+org may need to approve the token first.
 
 ## Example
 

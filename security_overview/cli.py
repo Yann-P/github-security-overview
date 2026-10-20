@@ -23,6 +23,20 @@ def name_list(valid, what):
     return parse
 
 
+def token_variable(org):
+    """The variable holding one org's token: acme -> GITHUB_TOKEN_ACME, my-org -> ..._MY_ORG."""
+    return "GITHUB_TOKEN_" + org.upper().replace("-", "_")
+
+
+def org_tokens(orgs, environ):
+    """Map each org to its token. Exits naming every variable that is unset."""
+    tokens = {org: environ.get(token_variable(org)) for org in orgs}
+    missing = [token_variable(org) for org, token in tokens.items() if not token]
+    if missing:
+        sys.exit(f"error: environment variable(s) not set: {', '.join(missing)}")
+    return tokens
+
+
 def parse_date(value):
     try:
         date.fromisoformat(value)
@@ -94,9 +108,7 @@ def parse_args():
 
 async def main():
     args = parse_args()
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
-        sys.exit("error: GITHUB_TOKEN environment variable not set")
+    tokens = org_tokens(args.orgs, os.environ)
 
     # --state, --columns and --sort are repeatable, so each holds a list of lists of names
     states = [s for group in args.state or [] for s in group] or STATES
@@ -108,13 +120,13 @@ async def main():
         ("published_at", args.published_from, args.published_to),
     ]
 
-    async with github_client(token) as client:
-        advisories = await fetch_advisories(client, args.orgs, states)
+    async with github_client() as client:
+        advisories = await fetch_advisories(client, tokens, states)
         for field, start, end in date_filters:
             if start or end:
                 advisories = [a for a in advisories if in_date_range(a.get(field), start, end)]
         # after filtering, so we only ask about the forks we are going to print
-        await fetch_pulls(client, advisories)
+        await fetch_pulls(client, tokens, advisories)
 
     rows = build_rows(advisories, args.orgs, args.redact, sort)
     if args.format == "md":
